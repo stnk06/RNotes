@@ -1,0 +1,148 @@
+﻿<Window x:Class="RNotes.App.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:RNotes.App.Views"
+        xmlns:vm="clr-namespace:RNotes.App.ViewModels"
+        xmlns:helpers="clr-namespace:RNotes.App.Helpers"
+        mc:Ignorable="d"
+        Title="Настройки RNotes" 
+        Height="550" Width="650"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        d:DataContext="{d:DesignInstance Type=vm:SettingsViewModel}"
+        Background="{DynamicResource ThemeBackgroundMedium}"
+        Foreground="{DynamicResource ThemeForeground}">
+
+    <Window.Resources>
+        <Style x:Key="TabButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="MinWidth" Value="150"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="15">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="Настройки RNotes" 
+                   FontSize="18" FontWeight="SemiBold" Margin="0,0,0,10"/>
+
+        <TabControl Grid.Row="2" Background="Transparent" BorderThickness="0">
+
+            <TabItem Header="Аккаунт">
+                <Grid Margin="10">
+                    <StackPanel>
+                        <TextBlock Text="Текущая сессия" FontWeight="SemiBold" Margin="0,0,0,10"/>
+
+                        <Border Background="{DynamicResource ThemeControlBackground}" Padding="15" CornerRadius="5" Margin="0,0,0,20" BorderBrush="{DynamicResource ThemeBorder}" BorderThickness="1">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="👤" FontSize="20" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                <TextBlock Text="{Binding CurrentUserInfo}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="Действия" FontWeight="SemiBold" Margin="0,0,0,10"/>
+
+                        <Button Content="💾 Создать резервную копию сейчас" 
+                                Command="{Binding ManualBackupCommand}"
+                                Style="{StaticResource TabButtonStyle}" Height="30" Width="211"/>
+
+                        <Separator Background="{DynamicResource ThemeBorder}" Margin="0,10,0,15"/>
+
+                        <Button Content="🚪 Выйти из аккаунта" 
+                                Command="{Binding LogoutCommand}" 
+                                CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=Window}}"
+                                Style="{StaticResource TabButtonStyle}"
+                                BorderBrush="#FF8888"
+                                Foreground="#FF8888"
+                                FontWeight="Bold" Height="30" Width="155"/>
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="База данных">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="Строка подключения (SQL Server):" 
+                               FontWeight="SemiBold" Margin="0,0,0,5"/>
+
+                    <TextBox Grid.Row="1"
+                             Text="{Binding ConnectionString, UpdateSourceTrigger=PropertyChanged}"
+                             MinHeight="100"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto"
+                             FontFamily="Consolas"
+                             FontSize="13"/>
+
+                    <TextBlock Grid.Row="2" 
+                               Text="{Binding TestResult}" 
+                               Margin="0,10,0,0"
+                               TextWrapping="Wrap"
+                               Opacity="0.8"/>
+
+                    <Button Grid.Row="3" 
+                            Content="Проверить соединение"
+                            Command="{Binding TestConnectionCommand}"
+                            IsEnabled="{Binding IsTesting, Converter={StaticResource InverseBooleanToVisibilityConverter}}"
+                            Style="{StaticResource TabButtonStyle}"
+                            Margin="0,10,0,0" Height="30" Width="155"/>
+
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Оформление">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="Тема приложения:" 
+                               FontWeight="SemiBold" Margin="0,0,0,5"/>
+
+                    <ComboBox Grid.Row="1"
+                              ItemsSource="{Binding Themes}"
+                              SelectedItem="{Binding SelectedTheme}"
+                              MinWidth="200"
+                              HorizontalAlignment="Left"
+                              Height="30"/>
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <TextBlock Grid.Row="3" 
+                   Text="{Binding SettingsFilePath}" 
+                   ToolTip="Файл пользовательских настроек (переопределяет appsettings.json)"
+                   Margin="0,10,0,0"
+                   Opacity="0.6"
+                   TextTrimming="CharacterEllipsis"/>
+
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,15,0,0">
+            <Button Content="Закрыть" 
+                    Command="{Binding CloseCommand}"
+                    CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=Window}}"
+                    Padding="15,6"
+                    MinWidth="80"
+                    Height="30" Width="155"/>
+        </StackPanel>
+
+    </Grid>
+</Window>

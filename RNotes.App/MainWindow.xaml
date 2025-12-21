@@ -1,0 +1,273 @@
+﻿<Window x:Class="RNotes.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:RNotes.App.ViewModels"
+        xmlns:helpers="clr-namespace:RNotes.App.Helpers"
+        mc:Ignorable="d"
+        Title="RNotes - Инновационная система заметок" 
+        Height="720" Width="1280"
+        WindowStartupLocation="CenterScreen"
+        Loaded="Window_Loaded">
+
+    <Window.Resources>
+        <HierarchicalDataTemplate DataType="{x:Type vm:CategoryTreeItemViewModel}" ItemsSource="{Binding Children}">
+
+            <StackPanel Orientation="Horizontal" ToolTip="{Binding Name}"
+                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+
+                <TextBlock Text="📁" Margin="0,0,5,0"/>
+                <TextBlock Text="{Binding Name}" />
+
+                <StackPanel.ContextMenu>
+                    <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+
+                        <MenuItem Header="Переименовать" 
+                                  Command="{Binding PlacementTarget.Tag.RenameCategoryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                  CommandParameter="{Binding}"
+                                  IsEnabled="{Binding CanModify}"/>
+
+                        <MenuItem Header="Удалить" 
+                                  Command="{Binding PlacementTarget.Tag.DeleteCategoryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                  CommandParameter="{Binding}"
+                                  IsEnabled="{Binding CanModify}"/>
+
+                        <Separator />
+
+                        <MenuItem Header="Добавить подкатегорию..."
+                                  Command="{Binding PlacementTarget.Tag.AddCategoryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                  CommandParameter="{Binding}"
+                                  IsEnabled="{Binding CanAddSubcategory}"/>
+                    </ContextMenu>
+                </StackPanel.ContextMenu>
+            </StackPanel>
+        </HierarchicalDataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" 
+                Background="{DynamicResource ThemeBackgroundMedium}"
+                BorderBrush="{DynamicResource ThemeBorder}"
+                BorderThickness="0,0,0,1">
+            <DockPanel Margin="5">
+                <Button Content="⚙️" 
+                        DockPanel.Dock="Right"
+                        Command="{Binding OpenSettingsCommand}"
+                        ToolTip="Настройки"
+                        Width="35" Height="35"
+                        FontSize="16"
+                        Margin="5,0,0,0"/>
+
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="➕ Новая заметка" Command="{Binding AddNewNoteCommand}" Style="{StaticResource AccentButton}" Width="134"/>
+
+                    <TextBlock Text="Поиск:" VerticalAlignment="Center" Margin="15,0,5,0"/>
+                    <TextBox x:Name="SearchBox" 
+                             Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Поиск по заголовкам и тегам"
+                             MinWidth="200"
+                             VerticalAlignment="Center"/>
+
+                    <Button Content="🔎 Найти"
+                            Command="{Binding LoadNotesCommand}"
+                            ToolTip="Начать поиск (или обновить)"
+                            Margin="5,0,0,0"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="220" MinWidth="150"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="300" MinWidth="200"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="2*"/>
+            </Grid.ColumnDefinitions>
+
+            <Grid Grid.Column="0" Background="{DynamicResource ThemeBackground}">
+                <TreeView Grid.Row="1"
+                          ItemsSource="{Binding HierarchicalCategories}"
+                          SelectedItemChanged="TreeView_SelectedItemChanged">
+                    <TreeView.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Добавить корневую категорию..."
+                                      Command="{Binding AddCategoryCommand}"
+                                      CommandParameter="{x:Null}"/>
+                        </ContextMenu>
+                    </TreeView.ContextMenu>
+                </TreeView>
+            </Grid>
+
+
+            <GridSplitter Grid.Column="1" />
+
+
+            <ListView Grid.Column="2" 
+                      ItemsSource="{Binding Notes}"
+                      SelectedItem="{Binding SelectedNote, Mode=TwoWay}">
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="Bold"/>
+                            <TextBlock Text="{Binding ModifiedDate, StringFormat='dd.MM.yyyy HH:mm'}" FontSize="12" Opacity="0.7"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+
+            <GridSplitter Grid.Column="3" />
+
+
+            <Grid Grid.Column="4"
+                  Background="{DynamicResource ThemeBackground}"
+                  DataContext="{Binding NoteEditor}"
+                  IsEnabled="{Binding DataContext.SelectedNote, 
+                                      RelativeSource={RelativeSource AncestorType=Window}, 
+                                      Converter={StaticResource NullToBooleanConverter}}">
+
+                <TextBlock Text="Загрузка..." FontSize="16" 
+                           VerticalAlignment="Center" HorizontalAlignment="Center"
+                           Foreground="{DynamicResource ThemeForegroundDisabled}"
+                           Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}"/>
+
+                <Grid Visibility="{Binding IsLoading, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Margin="5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" 
+                                 Padding="5" 
+                                 FontSize="18" 
+                                 FontWeight="Bold"/>
+
+                        <ComboBox Grid.Column="1" Margin="5,0,0,0"
+                                  MinWidth="150"
+                                  ItemsSource="{Binding Categories}"
+                                  SelectedValue="{Binding CategoryId}"
+                                  SelectedValuePath="Id"
+                                  DisplayMemberPath="Name"/>
+                    </Grid>
+
+                    <Grid Grid.Row="1" Margin="5,0,5,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Grid Grid.Column="0">
+                            <TextBlock Text="Теги (через запятую)..." Style="{StaticResource PlaceholderText}"
+                                       Visibility="{Binding ElementName=TagsBox, Path=Text.IsEmpty, Converter={StaticResource BoolToVis}}"/>
+                            <TextBox x:Name="TagsBox"
+                                     Text="{Binding TagsText, UpdateSourceTrigger=PropertyChanged}" 
+                                     FontSize="14"
+                                     AcceptsReturn="False"/>
+                        </Grid>
+
+                        <Button Grid.Column="1" 
+                                Content="💡"
+                                Command="{Binding SuggestTagsCommand}"
+                                ToolTip="Предложить теги на основе контента"
+                                Margin="5,0,0,0"
+                                Padding="8,5"
+                                FontSize="11"/>
+                    </Grid>
+
+                    <Border Grid.Row="2"
+                            Background="{DynamicResource ThemeBackgroundMedium}"
+                            BorderBrush="{DynamicResource ThemeBorder}"
+                            BorderThickness="0,1">
+                        <StackPanel Orientation="Horizontal" Margin="5">
+                            <Button Content="B" Command="EditingCommands.ToggleBold" CommandTarget="{Binding ElementName=RtfEditor}" FontWeight="Bold" Margin="1" Width="30" Height="30" Padding="5"/>
+                            <Button Content="I" Command="EditingCommands.ToggleItalic" CommandTarget="{Binding ElementName=RtfEditor}" FontStyle="Italic" Margin="1" Width="30" Height="30" Padding="5"/>
+                            <Button Command="EditingCommands.ToggleUnderline" CommandTarget="{Binding ElementName=RtfEditor}" Margin="1" Width="30" Height="30" Padding="5">
+                                <TextBlock Text="U" TextDecorations="Underline"/>
+                            </Button>
+
+                            <Button Content="A+" Command="EditingCommands.IncreaseFontSize" CommandTarget="{Binding ElementName=RtfEditor}" Margin="5,0,1,0" Width="30" Height="30" Padding="5"/>
+                            <Button Content="A-" Command="EditingCommands.DecreaseFontSize" CommandTarget="{Binding ElementName=RtfEditor}" Margin="1" Width="30" Height="30" Padding="5"/>
+
+                            <Button Content="»" Command="EditingCommands.IncreaseIndentation" CommandTarget="{Binding ElementName=RtfEditor}" Margin="5,0,1,0" ToolTip="Увеличить отступ" Width="30" Height="30" Padding="5"/>
+                            <Button Content="«" Command="EditingCommands.DecreaseIndentation" CommandTarget="{Binding ElementName=RtfEditor}" Margin="1" ToolTip="Уменьшить отступ" Width="30" Height="30" Padding="5"/>
+
+                            <Button Content="•" Command="EditingCommands.ToggleBullets" CommandTarget="{Binding ElementName=RtfEditor}" Margin="5,0,1,0" ToolTip="Маркированный список" Width="30" Height="30" Padding="5" FontSize="18" VerticalContentAlignment="Center"/>
+                            <Button Content="1." Command="EditingCommands.ToggleNumbering" CommandTarget="{Binding ElementName=RtfEditor}" Margin="1" ToolTip="Нумерованный список" Width="30" Height="30" Padding="5"/>
+                        </StackPanel>
+                    </Border>
+
+                    <RichTextBox Grid.Row="3"
+                                 x:Name="RtfEditor"
+                                 FontSize="14"
+                                 AcceptsTab="True"
+                                 VerticalScrollBarVisibility="Auto"
+                                 Padding="5"
+                                 Background="{DynamicResource ThemeBackground}"
+                                 helpers:RichTextBoxHelper.RtfContent="{Binding Content, UpdateSourceTrigger=PropertyChanged}">
+                    </RichTextBox>
+
+                    <Border Grid.Row="4"
+                            Background="{DynamicResource ThemeBackgroundMedium}"
+                            BorderBrush="{DynamicResource ThemeBorder}"
+                            BorderThickness="0,1,0,0">
+                        <Grid Margin="5">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Button Grid.Column="0"
+                                    Content="💾 Сохранить" 
+                                    Command="{Binding SaveNoteCommand}"
+                                    Style="{StaticResource AccentButton}"/>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" 
+                                        VerticalAlignment="Center" HorizontalAlignment="Left" Margin="10,0">
+                                <TextBlock Text="Изменено" 
+                                           Foreground="{DynamicResource ThemeYellow}" 
+                                           Visibility="{Binding IsDirty, Converter={StaticResource BoolToVis}}"/>
+                                <TextBlock Text="Сохранено" 
+                                           Foreground="LightGreen" 
+                                           Visibility="{Binding IsDirty, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
+                            </StackPanel>
+
+                            <Button Grid.Column="2"
+                                    Content="❌ Удалить" 
+                                    Command="{Binding DataContext.DeleteNoteCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    Style="{StaticResource DeleteButton}"/>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <Grid Grid.Column="4"
+                  Background="{DynamicResource ThemeBackground}"
+                  Visibility="{Binding DataContext.SelectedNote, 
+                                       RelativeSource={RelativeSource AncestorType=Window}, 
+                                       Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                <TextBlock Text="Выберите заметку для редактирования..." 
+                           FontSize="16" 
+                           VerticalAlignment="Center" 
+                           HorizontalAlignment="Center"
+                           Foreground="{DynamicResource ThemeForegroundDisabled}"/>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>
